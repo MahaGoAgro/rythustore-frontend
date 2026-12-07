@@ -1,3 +1,11 @@
+// ── Shared helper: make user-typed text safe to put inside innerHTML ──
+// (declared as a function so it is available on every page that loads cart.js)
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+
 // ── Cart API Calls ─────────────────────────────
 
 const getCart = async () => {
@@ -23,8 +31,8 @@ const addToCart = async (productId, productName, productData = null, quantity = 
   const data = await apiCall("/cart/add", "POST", {
     productId,
     quantity: Math.max(1, Math.min(99, quantity)),
-    variantId:   variantId   || undefined,   // ← add this
-    variantSize: variantSize || undefined,   // ← add this
+    variantId:   variantId   || undefined,
+    variantSize: variantSize || undefined,
   });
 
   if (data.success) {
@@ -88,9 +96,14 @@ const showNotification = (message, type = "success", iconName = null) => {
 };
 
 const renderCartItem = (item) => {
+  const unit = item.unitPrice ?? item.product.price;      // size price when a size was chosen
   const imageHTML = item.product.imageUrl
     ? `<img src="${item.product.imageUrl}" alt="${item.product.name}"/>`
     : `<span style="color:var(--green600)">${icon("sprout", 28)}</span>`;
+  const sizeHTML = item.variantSize
+    ? `<div class="cart-item-brand">Size: ${escapeHTML(item.variantSize)}</div>`
+    : "";
+  const perUnit = item.variantSize ? "" : `/${item.product.unit}`;
 
   return `
     <div class="cart-item" id="cart-item-${item.id}">
@@ -98,14 +111,15 @@ const renderCartItem = (item) => {
       <div class="cart-item-info">
         <div class="cart-item-name">${item.product.name}</div>
         <div class="cart-item-brand">${item.product.brand}</div>
-        <div class="cart-item-price">₹${item.product.price}/${item.product.unit}</div>
+        ${sizeHTML}
+        <div class="cart-item-price">₹${unit}${perUnit}</div>
       </div>
       <div class="cart-item-actions">
         <button onclick="changeQty('${item.id}', ${item.quantity - 1})">−</button>
         <span>${item.quantity}</span>
         <button onclick="changeQty('${item.id}', ${item.quantity + 1})">+</button>
       </div>
-      <div class="cart-item-total">₹${(item.product.price * item.quantity).toFixed(2)}</div>
+      <div class="cart-item-total">₹${(unit * item.quantity).toFixed(2)}</div>
       <button class="cart-item-remove" onclick="removeItem('${item.id}')">
         ${icon("trash-2", 16)}
       </button>

@@ -1,5 +1,5 @@
 // ── Products API Calls ─────────────────────────
-const productVariant = {};
+
 const getProducts = async () => {
   return await apiCall("/products");
 };
@@ -44,28 +44,43 @@ const setQty = (productId, delta) => {
   if (qtyEl) qtyEl.textContent = newQty;
 };
 
+// ── Size (variant) state per product ───────────
+// Which size button is selected on each card. Defaults to the cheapest in-stock size.
+const productVariant = {};
+const defaultVariant  = (product) => (product.variants || []).find((v) => v.inStock) || null;
+const selectedVariantOf = (product) => productVariant[product.id] || defaultVariant(product);
+
 // ── Render Product Card ────────────────────────
 const renderProductCard = (product) => {
+  const variants = product.variants || [];
+  const v        = variants.length ? selectedVariantOf(product) : null;
+  const soldOut  = !product.inStock || (variants.length > 0 && !v);
+
+  // With sizes, the card shows the selected size's price. Without, the product's own.
+  const price    = v ? v.price         : product.price;
+  const original = v ? v.originalPrice : product.originalPrice;
+  const discount = v ? v.discount      : product.discount;
+  const unit     = v ? v.size          : product.unit;
 
   const imageHTML = product.imageUrl
     ? `<img src="${product.imageUrl}" alt="${product.name}" style="width:100%;height:100%;object-fit:cover;" />`
     : `<span style="color:var(--text-secondary)">${icon("sprout", 48)}</span>`;
 
-  const badgeHTML = product.badge
-    ? `<span class="badge">${product.badge}</span>`
-    : "";
-
-  const discountHTML = product.discount > 0
-    ? `<span style="background:#FEF9C3;color:#A16207;font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;">${product.discount}% OFF</span>`
-    : "";
-
-  const originalPriceHTML = product.originalPrice && product.originalPrice > product.price
-    ? `<div style="text-decoration:line-through;color:#94A3B8;font-size:11px;line-height:1;">₹${product.originalPrice}</div>`
-    : "";
+  const badgeHTML = product.badge ? `<span class="badge">${product.badge}</span>` : "";
 
   const stars = "★".repeat(Math.floor(product.rating)) +
                 (product.rating % 1 >= 0.5 ? "½" : "") +
                 "☆".repeat(5 - Math.ceil(product.rating));
+
+  const variantHTML = variants.length ? `
+    <div class="variant-btns">
+      ${variants.map((x) => `
+        <button class="variant-btn ${v && x.id === v.id ? "active" : ""}" ${x.inStock ? "" : "disabled"}
+          onclick="event.stopPropagation(); selectVariant('${product.id}', '${x.id}', this)">${escapeHTML(x.size)}</button>
+      `).join("")}
+    </div>` : "";
+
+  const showOriginal = original && original > price;
 
   return `
     <div class="product-card" data-product='${JSON.stringify(product).replace(/'/g, "&#39;")}' onclick="goToProduct('${product.id}')">
@@ -85,50 +100,29 @@ const renderProductCard = (product) => {
           <span style="color:#94A3B8;font-size:11px;">${product.rating} (${product.reviews})</span>
         </div>
 
+        ${variantHTML}
+
         <div class="product-footer">
           <div>
-            ${originalPriceHTML}
+            <div id="orig-${product.id}" style="text-decoration:line-through;color:#94A3B8;font-size:11px;line-height:1;min-height:11px;">${showOriginal ? "₹" + original : ""}</div>
             <div style="display:flex;align-items:center;gap:5px;margin-top:2px;">
               <span class="product-price">
-                ₹${product.price}
-                <span style="font-size:10px;color:#94A3B8;font-weight:400;">/${product.unit}</span>
+                <span id="price-${product.id}">₹${price}</span>
+                <span id="unit-${product.id}" style="font-size:10px;color:#94A3B8;font-weight:400;">/${escapeHTML(unit)}</span>
               </span>
-              ${discountHTML}
+              <span id="disc-${product.id}" style="background:#FEF9C3;color:#A16207;font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;display:${discount > 0 ? "inline-block" : "none"};">${discount > 0 ? discount + "% OFF" : ""}</span>
             </div>
           </div>
 
-          ${product.variants && product.variants.length > 0 ? `
-  <div class="variant-btns" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
-    ${product.variants.map((v, i) => `
-      <button
-        class="variant-btn ${i === 0 ? 'active' : ''}"
-        onclick="event.stopPropagation(); selectVariant('${product.id}', '${v.id}', '${v.size}', ${v.price}, this)">
-        ${v.size}
-      </button>
-    `).join("")}
-  </div>
-` : ""}
-
-          <!-- Qty + Add on full width row below price -->
-          <div style="display:flex;align-items:center;gap:6px;margin-top:8px;width:100%">
-            <div class="qty-selector" style="flex-shrink:0">
-              <button
-                class="qty-btn"
-                onclick="event.stopPropagation(); setQty('${product.id}', -1)">
-                −
-              </button>
+          <div class="product-actions">
+            <div class="qty-selector">
+              <button class="qty-btn" onclick="event.stopPropagation(); setQty('${product.id}', -1)">−</button>
               <span class="qty-value" id="qty-${product.id}">1</span>
-              <button
-                class="qty-btn"
-                onclick="event.stopPropagation(); setQty('${product.id}', 1)">
-                +
-              </button>
+              <button class="qty-btn" onclick="event.stopPropagation(); setQty('${product.id}', 1)">+</button>
             </div>
-            <button
-              class="btn-add-cart"
-              style="flex:1;width:100%"
+            <button class="btn-add-cart" ${soldOut ? "disabled" : ""}
               onclick="event.stopPropagation(); handleAddToCartClick(this)">
-              Add to Cart
+              ${soldOut ? "Out of stock" : "Add to Cart"}
             </button>
           </div>
         </div>
@@ -138,42 +132,37 @@ const renderProductCard = (product) => {
   `;
 };
 
-// ── Add to cart with selected quantity ─────────
+// ── Pick a size on a card: swap the price shown ─
+const selectVariant = (productId, variantId, btn) => {
+  const card    = btn.closest(".product-card");
+  const product = JSON.parse(card.dataset.product.replace(/&#39;/g, "'"));
+  const v       = (product.variants || []).find((x) => x.id === variantId);
+  if (!v || !v.inStock) return;
+
+  productVariant[productId] = v;
+  card.querySelectorAll(".variant-btn").forEach((b) => b.classList.toggle("active", b === btn));
+
+  document.getElementById(`price-${productId}`).textContent = `₹${v.price}`;
+  document.getElementById(`unit-${productId}`).textContent  = `/${v.size}`;
+  document.getElementById(`orig-${productId}`).textContent  = v.originalPrice && v.originalPrice > v.price ? `₹${v.originalPrice}` : "";
+  const disc = document.getElementById(`disc-${productId}`);
+  disc.textContent   = v.discount > 0 ? `${v.discount}% OFF` : "";
+  disc.style.display = v.discount > 0 ? "inline-block" : "none";
+};
+
+// ── Add to cart with selected quantity and size ─
 const handleAddToCartClick = (btn) => {
   const card    = btn.closest(".product-card");
   const product = JSON.parse(card.dataset.product.replace(/&#39;/g, "'"));
   const qty     = getQty(product.id);
-  const variant = productVariant[product.id];  // ← get selected variant
-
-  addToCart(
-    product.id,
-    product.name + (variant ? ` (${variant.size})` : ""),
-    product,
-    qty,
-    variant?.id,    // ← pass variantId
-    variant?.size   // ← pass variantSize
-  );
+  const v       = (product.variants || []).length ? selectedVariantOf(product) : null;
+  addToCart(product.id, product.name, product, qty, v ? v.id : null, v ? v.size : null);
 };
 
-// ── Navigate to product detail page ───────────
+// ── Navigate to product detail page ────────────
 const goToProduct = (id) => {
   const isRoot = !window.location.pathname.includes("/pages/");
   window.location.href = isRoot
     ? `pages/product.html?id=${id}`
     : `product.html?id=${id}`;
 };
-
-const selectVariant = (productId, variantId, variantSize, variantPrice, btn) => {
-  productVariant[productId] = { id: variantId, size: variantSize, price: variantPrice };
-
-  // Update price display
-  const card = btn.closest(".product-card");
-  const priceEl = card.querySelector(".product-price");
-  if (priceEl) priceEl.textContent = `₹${variantPrice}`;
-
-  // Update active state on buttons
-  card.querySelectorAll(".variant-btn").forEach(b => b.classList.remove("active"));
-  btn.classList.add("active");
-};
-
-

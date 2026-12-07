@@ -44,6 +44,7 @@
       <div class="page-title" id="page-title-el"></div>
     </div>
 
+    <div id="back-note" style="font-size:12px;color:var(--green700);font-weight:600;margin-bottom:10px"></div>
     <button class="addr-form-toggle" id="toggle-form-btn" onclick="toggleForm()"></button>
 
     <div class="form-container" id="addr-form" style="display:none; margin: 0 0 20px;">
@@ -54,19 +55,24 @@
       </div>
       <div class="form-group">
         <label>Full Address</label>
-        <input type="text" id="line1" placeholder="House no, street, village" />
+        <input type="text" id="line1" placeholder="Door no, street, village, mandal" />
       </div>
       <div class="form-group">
         <label>City</label>
-        <input type="text" id="city" placeholder="Ludhiana" />
+        <input type="text" id="city" placeholder="Guntur" />
       </div>
       <div class="form-group">
         <label>State</label>
-        <input type="text" id="state" placeholder="Punjab" />
+        <input type="text" id="state" list="state-list" placeholder="Andhra Pradesh" />
+        <datalist id="state-list"><option value="Andhra Pradesh"><option value="Telangana"></datalist>
       </div>
       <div class="form-group">
         <label>Pincode</label>
-        <input type="text" id="pincode" placeholder="141001" />
+        <input type="text" id="pincode" inputmode="numeric" maxlength="6" placeholder="522001" />
+      </div>
+      <div class="form-group">
+        <label>Mobile Number (for delivery)</label>
+        <input type="tel" id="phone" inputmode="numeric" maxlength="14" placeholder="9876543210" />
       </div>
       <button class="btn btn-primary" onclick="handleSaveAddress()" id="save-addr-btn"></button>
     </div>
@@ -95,6 +101,14 @@
       document.getElementById("save-addr-btn").innerHTML   = `${icon("save", 16)} Save Address`;
       refreshIcons();
 
+      // Arrived from checkout? Only keep the "return to checkout" memory if that is really where we came from.
+      if (!document.referrer.includes("checkout.html")) sessionStorage.removeItem("returnAfterAddress");
+      if (sessionStorage.getItem("returnAfterAddress")) {
+        document.getElementById("back-note").innerHTML = `${icon("arrow-left", 14)} Save an address and you will return to checkout automatically.`;
+        document.getElementById("addr-form").style.display = "block";
+        refreshIcons();
+      }
+
       await loadAddresses();
     };
 
@@ -118,8 +132,9 @@
       list.innerHTML = data.user.addresses.map(a => `
         <div class="addr-card">
           <div>
-            <span class="addr-label">${a.label}</span>
-            <div class="addr-text">${a.line1}, ${a.city}, ${a.state} - ${a.pincode}</div>
+            <span class="addr-label">${escapeHTML(a.label)}</span>
+            <div class="addr-text">${escapeHTML(a.line1)}, ${escapeHTML(a.city)}, ${escapeHTML(a.state)} - ${escapeHTML(a.pincode)}</div>
+            ${a.phone ? `<div class="addr-text" style="color:var(--muted)">Ph: ${escapeHTML(a.phone)}</div>` : ""}
           </div>
           <div class="addr-actions">
             <button onclick="deleteAddress('${a.id}')">${icon("trash-2", 14)}</button>
@@ -129,30 +144,46 @@
       refreshIcons();
     };
 
+    const normalizePhone = (raw) => {
+      let p = String(raw || "").replace(/[\s()-]/g, "");
+      if (/^\+91\d{10}$/.test(p))    p = p.slice(3);
+      else if (/^91\d{10}$/.test(p)) p = p.slice(2);
+      else if (/^0\d{10}$/.test(p))  p = p.slice(1);
+      return p;
+    };
+
     const handleSaveAddress = async () => {
       const label   = document.getElementById("label").value.trim();
       const line1   = document.getElementById("line1").value.trim();
       const city    = document.getElementById("city").value.trim();
       const state   = document.getElementById("state").value.trim();
       const pincode = document.getElementById("pincode").value.trim();
+      const phone   = normalizePhone(document.getElementById("phone").value);
       const errorMsg = document.getElementById("error-msg");
       errorMsg.style.display = "none";
 
-      if (!label || !line1 || !city || !state || !pincode) {
-        errorMsg.textContent   = "Please fill all fields!";
-        errorMsg.style.display = "block";
-        return;
-      }
+      const fail = (m) => { errorMsg.textContent = m; errorMsg.style.display = "block"; };
+      if (!label || !line1 || !city || !state || !pincode || !phone) return fail("Please fill all fields!");
+      if (/[<>]/.test(label + line1 + city + state))                  return fail("Please remove < and > characters from the address.");
+      if (!/^[1-9]\d{5}$/.test(pincode))                              return fail("Pincode must be 6 digits.");
+      if (!/^[6-9]\d{9}$/.test(phone))                                return fail("Enter a valid 10-digit mobile number.");
 
       const btn = document.getElementById("save-addr-btn");
       btn.textContent = "Saving...";
       btn.disabled    = true;
 
-      const data = await apiCall("/addresses", "POST", { label, line1, city, state, pincode });
+      const data = await apiCall("/addresses", "POST", { label, line1, city, state, pincode, phone });
 
       if (data.success) {
+        // Came from checkout? Go straight back, with the new address selected.
+        const back = sessionStorage.getItem("returnAfterAddress");
+        if (back) {
+          sessionStorage.removeItem("returnAfterAddress");
+          window.location.href = back + (back.includes("?") ? "&" : "?") + "addr=" + encodeURIComponent(data.address.id);
+          return;
+        }
         document.getElementById("addr-form").style.display = "none";
-        ["label","line1","city","state","pincode"].forEach(id => document.getElementById(id).value = "");
+        ["label","line1","city","state","pincode","phone"].forEach(id => document.getElementById(id).value = "");
         await loadAddresses();
         showNotification("Address saved!", "success", "check-circle");
       } else {

@@ -1489,3 +1489,32 @@ button, a, input, select {
   color: var(--muted);
   text-decoration: line-through;
 }
+/* ===== Append to the bottom of web/css/style.css ===== */
+
+/* Product card: price on top, quantity + Add on one full-width row (Add never gets clipped) */
+.product-footer  { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.product-actions { display: flex; align-items: center; gap: 6px; width: 100%; }
+.product-actions .btn-add-cart { flex: 1; min-width: 0; }
+
+/* Size buttons on product cards */
+.variant-btns { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
+.variant-btn {
+  padding: 3px 9px; border-radius: 6px; border: 1.5px solid var(--border); background: white;
+  font-size: 11px; font-weight: 600; cursor: pointer; color: var(--text-secondary);
+  transition: all 0.15s; font-family: inherit; white-space: nowrap;
+}
+.variant-btn:hover  { border-color: var(--green600); color: var(--green700); }
+.variant-btn.active { background: var(--green700); color: white; border-color: var(--green700); }
+.variant-btn:disabled { opacity: 0.45; text-decoration: line-through; cursor: not-allowed; }
+
+/* Size dropdown on the product detail page */
+.variant-select-wrap  { margin: 14px 0 4px; }
+.variant-selector-label { display: block; font-size: 12px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+.variant-select {
+  width: 100%; padding: 11px 12px; border-radius: 10px; border: 1.5px solid var(--border);
+  background: white; font-size: 14px; font-weight: 600; color: var(--text); font-family: inherit; outline: none;
+}
+.variant-select:focus { border-color: var(--green500); }
+
+/* Category names can be long (and in Telugu): let them wrap on the home grid */
+.category-name { line-height: 1.25; overflow-wrap: anywhere; }

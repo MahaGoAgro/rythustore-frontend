@@ -11,8 +11,8 @@ const getOrder = async (id) => {
 };
 
 // Place order
-const placeOrder = async (address) => {
-  return await apiCall("/orders", "POST", { address });
+const placeOrder = async (addressId) => {
+  return await apiCall("/orders", "POST", { addressId });
 };
 
 // Get status color
@@ -68,7 +68,7 @@ const renderOrderCard = (order) => {
                 ? `<img src="${item.product.imageUrl}" style="width:18px;height:18px;border-radius:4px;object-fit:cover" />`
                 : icon("sprout", 16)
               }
-              ${item.product.name}
+              ${item.product.name}${item.variantSize ? ` (${escapeHTML(item.variantSize)})` : ""}
             </span>
             <span>x${item.quantity}</span>
             <span>₹${(item.price * item.quantity).toFixed(2)}</span>
@@ -78,7 +78,7 @@ const renderOrderCard = (order) => {
       <div class="order-footer">
         <div class="order-address">
           <span style="display:inline-flex;align-items:center;gap:4px;">
-            ${icon("map-pin", 13)} ${order.address}
+            ${icon("map-pin", 13)} ${escapeHTML(order.address)}
           </span>
         </div>
         <div class="order-total">Total: ₹${order.totalAmount.toFixed(2)}</div>

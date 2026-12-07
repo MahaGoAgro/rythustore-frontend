@@ -79,7 +79,7 @@
       <div class="checkout-card">
         <div class="checkout-card-title" id="address-title"></div>
         <div id="address-list"><div class="loading">Loading addresses...</div></div>
-        <div class="add-addr-link" onclick="window.location.href='addresses.html'" id="add-addr-link"></div>
+        <div class="add-addr-link" onclick="goAddAddress()" id="add-addr-link"></div>
       </div>
       <div style="display:flex;gap:10px">
         <button class="btn btn-outline" onclick="goToStep(1)" style="flex:1">← Back</button>
@@ -148,6 +148,7 @@
     let addresses          = [];
     let selectedAddressId  = null;
     let selectedPayment    = "COD";
+    let profilePhone       = null;
 
     window.onload = async () => {
       if (!isLoggedIn()) {
@@ -168,6 +169,16 @@
       refreshIcons();
 
       await loadReview();
+
+      // Back from "Add a new address": select it and continue at step 2
+      const q = new URLSearchParams(window.location.search);
+      if (q.get("addr")) selectedAddressId = q.get("addr");
+      if (q.get("step") === "2" && cartData && cartData.items.length > 0) goToStep(2);
+    };
+
+    const goAddAddress = () => {
+      sessionStorage.setItem("returnAfterAddress", "checkout.html?step=2");
+      window.location.href = "addresses.html";
     };
 
     // ── Step navigation ──────────────────────────
@@ -224,10 +235,10 @@
       itemsEl.innerHTML = data.items.map(i => `
         <div class="review-item">
           <div>
-            <div class="review-item-name">${i.product.name}</div>
+            <div class="review-item-name">${i.product.name}${i.variantSize ? ` (${escapeHTML(i.variantSize)})` : ""}</div>
             <div class="review-item-meta">${i.product.brand} · Qty ${i.quantity}</div>
           </div>
-          <div class="review-item-price">₹${(i.product.price * i.quantity).toFixed(2)}</div>
+          <div class="review-item-price">₹${(i.lineTotal ?? i.product.price * i.quantity).toFixed(2)}</div>
         </div>
       `).join("");
 
@@ -235,34 +246,40 @@
     };
 
     // ── Step 2: addresses ─────────────────────────
+    // loadAddresses downloads the list ONCE; picking an address only redraws it locally.
     const loadAddresses = async () => {
       const data   = await apiCall("/auth/profile");
       const listEl = document.getElementById("address-list");
 
       if (!data.success || !data.user.addresses || data.user.addresses.length === 0) {
+        addresses = [];
+        selectedAddressId = null;
         listEl.innerHTML = `<div class="empty-state" style="padding:24px 0"><p>No saved addresses yet!</p></div>`;
         return;
       }
 
-      addresses = data.user.addresses;
-      listEl.innerHTML = addresses.map(a => `
-        <label class="addr-option ${selectedAddressId === a.id ? "selected" : ""}" onclick="selectAddress('${a.id}')">
-          <input type="radio" name="addr" ${selectedAddressId === a.id ? "checked" : ""} />
+      profilePhone = data.user.phone || null;
+      addresses    = data.user.addresses;
+      if (!addresses.some(a => a.id === selectedAddressId)) selectedAddressId = addresses[0].id;
+      renderAddressList();
+    };
+
+    const renderAddressList = () => {
+      document.getElementById("address-list").innerHTML = addresses.map(a => `
+        <label class="addr-option ${selectedAddressId === a.id ? "selected" : ""}">
+          <input type="radio" name="addr" ${selectedAddressId === a.id ? "checked" : ""} onchange="selectAddress('${a.id}')" />
           <div>
-            <span class="addr-option-label">${a.label}</span>
-            <div class="addr-option-text">${a.line1}, ${a.city}, ${a.state} - ${a.pincode}</div>
+            <span class="addr-option-label">${escapeHTML(a.label)}</span>
+            <div class="addr-option-text">${escapeHTML(a.line1)}, ${escapeHTML(a.city)}, ${escapeHTML(a.state)} - ${escapeHTML(a.pincode)}</div>
+            ${a.phone ? `<div class="addr-option-text" style="color:var(--muted)">Ph: ${escapeHTML(a.phone)}</div>` : ""}
           </div>
         </label>
       `).join("");
-
-      if (!selectedAddressId && addresses.length > 0) {
-        selectAddress(addresses[0].id);
-      }
     };
 
     const selectAddress = (id) => {
       selectedAddressId = id;
-      loadAddresses();
+      renderAddressList();
     };
 
     // ── Step 3: payment ───────────────────────────
@@ -283,6 +300,10 @@
         showNotification("Please select a delivery address!", "error", "alert-circle");
         return;
       }
+      if (!addr.phone && !profilePhone) {
+        showNotification("This address has no mobile number. Please add a new address with your mobile number so the delivery partner can reach you.", "error", "alert-circle");
+        return;
+      }
 
       if (selectedPayment === "COD") {
         await placeCODOrder(addr);
@@ -293,12 +314,11 @@
 
     // ── COD flow ──────────────────────────────────
     const placeCODOrder = async (addr) => {
-      const fullAddress = `${addr.label}: ${addr.line1}, ${addr.city}, ${addr.state} - ${addr.pincode}`;
       const btn = document.getElementById("place-order-btn");
       btn.textContent = "Placing order...";
       btn.disabled    = true;
 
-      const data = await placeOrder(fullAddress);
+      const data = await placeOrder(addr.id);
 
       if (data.success) {
         showNotification("Order placed successfully!", "success", "check-circle");
@@ -317,9 +337,7 @@
       btn.disabled    = true;
 
       // 1. Create Razorpay order on backend
-      const orderData = await apiCall("/payments/create-order", "POST", {
-        amount: cartData.total
-      });
+      const orderData = await apiCall("/payments/create-order", "POST", {});
 
       if (!orderData.success) {
         showNotification(orderData.message || "Could not start payment!", "error", "x-circle");
@@ -328,7 +346,15 @@
         return;
       }
 
-      const fullAddress = `${addr.label}: ${addr.line1}, ${addr.city}, ${addr.state} - ${addr.pincode}`;
+      // The server priced the cart itself. If that differs from what this page showed, stop and refresh.
+      if (orderData.amount !== Math.round(cartData.total * 100)) {
+        showNotification("Prices changed since you opened your cart. Please review it again.", "error", "alert-circle");
+        btn.textContent = "Place Order";
+        btn.disabled    = false;
+        await loadReview();
+        goToStep(1);
+        return;
+      }
       const user        = getUser();
 
       // 2. Open Razorpay checkout popup
@@ -353,13 +379,7 @@
             razorpay_order_id:   response.razorpay_order_id,
             razorpay_payment_id: response.razorpay_payment_id,
             razorpay_signature:  response.razorpay_signature,
-            address:    fullAddress,
-            totalAmount: cartData.total,
-            cartItems:   cartData.items.map(i => ({
-              productId: i.product.id,
-              quantity:  i.quantity,
-              price:     i.product.price,
-            }))
+            addressId:          addr.id,
           });
 
           if (verifyData.success) {

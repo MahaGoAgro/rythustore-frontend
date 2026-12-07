@@ -285,6 +285,9 @@ const applyLanguage = () => {
     toggleBtn.textContent = currentLang === "en" ? "తె" : "EN";
     toggleBtn.title       = currentLang === "en" ? "తెలుగులో చదవండి" : "Read in English";
   }
+
+  // Category names (nav tabs, chips, home grid) follow the language too
+  if (typeof applyCategoryNames === "function") applyCategoryNames();
 };
 
 // ── Toggle language ────────────────────────────

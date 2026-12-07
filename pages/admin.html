@@ -62,10 +62,8 @@
     .btn-edit { background: var(--green100); color: var(--green700); }
     .btn-delete { background: #FEE2E2; color: #DC2626; }
     .category-tag { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 20px; text-transform: uppercase; }
-    .tag-SEEDS        { background: #DCFCE7; color: #15803D; }
-    .tag-PESTICIDES   { background: #DBEAFE; color: #1D4ED8; }
-    .tag-INSECTICIDES { background: #FEF9C3; color: #A16207; }
-    .tag-ORGANIC      { background: #F0FDF4; color: #166534; }
+    .tag-KNOWN  { background: #E0F2FE; color: #075985; }
+    .tag-LEGACY { background: #FEE2E2; color: #B91C1C; }
 
     .stats-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
     .stat-card { background: white; border-radius: 14px; padding: 16px; text-align: center; box-shadow: var(--shadow); border: 1px solid var(--border); }
@@ -132,7 +130,7 @@
       <div class="stat-card"><div class="stat-number" id="stat-total">0</div><div class="stat-label">Total Products</div></div>
       <div class="stat-card"><div class="stat-number" id="stat-bestseller">0</div><div class="stat-label">Bestsellers</div></div>
       <div class="stat-card"><div class="stat-number" id="stat-flashsale">0</div><div class="stat-label">In Flash Sale</div></div>
-      <div class="stat-card"><div class="stat-number" id="stat-organic">0</div><div class="stat-label">Organic</div></div>
+      <div class="stat-card"><div class="stat-number" id="stat-organic">0</div><div class="stat-label">Need New Category</div></div>
     </div>
 
     <div class="admin-grid">
@@ -171,10 +169,6 @@
           <label>Category <span class="required">*</span></label>
           <select id="category">
             <option value="">Select category</option>
-            <option value="SEEDS">Seeds</option>
-            <option value="PESTICIDES">Pesticides</option>
-            <option value="INSECTICIDES">Insecticides</option>
-            <option value="ORGANIC">Organic</option>
           </select>
         </div>
 
@@ -263,12 +257,8 @@
           <input type="text" class="admin-search" id="admin-search-input" placeholder="Search..." oninput="filterProducts(this.value)" />
         </div>
 
-        <div class="filter-tabs">
+        <div class="filter-tabs" id="filter-tabs">
           <button class="filter-tab active" onclick="filterByCategory('ALL', this)">All</button>
-          <button class="filter-tab" id="tab-seeds"        onclick="filterByCategory('SEEDS', this)"></button>
-          <button class="filter-tab" id="tab-pesticides"   onclick="filterByCategory('PESTICIDES', this)"></button>
-          <button class="filter-tab" id="tab-insecticides" onclick="filterByCategory('INSECTICIDES', this)"></button>
-          <button class="filter-tab" id="tab-organic"      onclick="filterByCategory('ORGANIC', this)"></button>
         </div>
 
         <div id="products-list">
@@ -279,6 +269,7 @@
     </div>
   </div>
   <script src="../js/i18n.js"></script>
+  <script src="../js/categories.js"></script>
   <script src="../js/icons.js"></script>
   <script src="../js/api.js"></script>
   <script src="../js/auth.js"></script>
@@ -366,10 +357,7 @@
       document.getElementById("form-icon").innerHTML      = icon("plus", 18);
       document.getElementById("remove-img-btn").innerHTML = `${icon("x", 14)} Remove Image`;
       document.getElementById("submit-btn").innerHTML     = `${icon("plus", 16)} Add Product`;
-      document.getElementById("tab-seeds").innerHTML        = `${icon("sprout", 13)} Seeds`;
-      document.getElementById("tab-pesticides").innerHTML   = `${icon("shield", 13)} Pesticides`;
-      document.getElementById("tab-insecticides").innerHTML = `${icon("bug", 13)} Insecticides`;
-      document.getElementById("tab-organic").innerHTML      = `${icon("leaf", 13)} Organic`;
+      renderCategoryOptions();
       document.getElementById("bestseller-label").innerHTML = `${icon("trophy", 14)} Mark as Bestseller`;
       document.getElementById("flashsale-label").innerHTML  = `${icon("zap", 14)} Flash Sale Ends At`;
       document.getElementById("crop-prices-link").innerHTML =`${icon("trending-up", 14)} Crop Prices`;
@@ -380,6 +368,30 @@
       await loadProducts();
     };
 
+    // Category dropdown + filter tabs + badges are all built from js/categories.js
+    const renderCategoryOptions = () => {
+      document.getElementById("category").innerHTML =
+        `<option value="">Select category</option>` +
+        CATEGORIES.map(c => `<option value="${c.key}">${c.en}</option>`).join("");
+    };
+
+    const renderCategoryTabs = () => {
+      const box = document.getElementById("filter-tabs");
+      box.querySelectorAll(".filter-tab[data-key]").forEach(b => b.remove());
+      const legacyCount = allProducts.filter(p => !getCategory(p.category)).length;
+      box.insertAdjacentHTML("beforeend",
+        CATEGORIES.map(c => `<button class="filter-tab" data-key="${c.key}" onclick="filterByCategory('${c.key}', this)">${icon(c.icon, 13)} <span data-cat="${c.key}">${categoryName(c.key)}</span></button>`).join("") +
+        (legacyCount ? `<button class="filter-tab" data-key="__LEGACY__" onclick="filterByCategory('__LEGACY__', this)" style="border-color:#FCA5A5;color:#B91C1C">${icon("alert-circle", 13)} Needs new category (${legacyCount})</button>` : ""));
+      box.querySelectorAll(".filter-tab").forEach(t => t.classList.remove("active"));
+      box.querySelector(".filter-tab").classList.add("active");      // the list was just reset to "All"
+      refreshIcons();
+    };
+
+    // Products still in a retired category (PESTICIDES, ORGANIC) are flagged in red until you pick a new one
+    const categoryBadge = (key) => getCategory(key)
+      ? `<span class="category-tag tag-KNOWN">${escapeHTML(categoryName(key))}</span>`
+      : `<span class="category-tag tag-LEGACY">${escapeHTML(key)} · needs new category</span>`;
+
     const loadProducts = async () => {
       const data = await getProducts();
       if (!data.success) {
@@ -387,6 +399,7 @@
         return;
       }
       allProducts = data.products;
+      renderCategoryTabs();
       updateStats();
       renderProducts(allProducts);
     };
@@ -396,7 +409,7 @@
       document.getElementById("stat-total").textContent      = allProducts.length;
       document.getElementById("stat-bestseller").textContent = allProducts.filter(p => p.isBestseller).length;
       document.getElementById("stat-flashsale").textContent  = allProducts.filter(p => p.flashSaleEndsAt && new Date(p.flashSaleEndsAt) > now).length;
-      document.getElementById("stat-organic").textContent    = allProducts.filter(p => p.category === "ORGANIC").length;
+      document.getElementById("stat-organic").textContent    = allProducts.filter(p => !getCategory(p.category)).length;
     };
 
     const renderProducts = (products) => {
@@ -419,7 +432,7 @@
             <div class="product-row-name">${p.name}</div>
             <div class="product-row-meta">
               ${p.brand}
-              <span class="category-tag tag-${p.category}">${p.category}</span>
+              ${categoryBadge(p.category)}
               ${p.rating}★
               ${p.isBestseller ? `<span class="bestseller-badge">${icon("trophy", 10)} Bestseller</span>` : ""}
               ${inFlashSale ? `<span class="flashsale-badge">${icon("zap", 10)} Flash Sale</span>` : ""}
@@ -442,7 +455,9 @@
     const filterByCategory = (category, btn) => {
       document.querySelectorAll(".filter-tab").forEach(t => t.classList.remove("active"));
       btn.classList.add("active");
-      const filtered = category === "ALL" ? allProducts : allProducts.filter(p => p.category === category);
+      const filtered = category === "ALL"        ? allProducts
+                     : category === "__LEGACY__" ? allProducts.filter(p => !getCategory(p.category))
+                     : allProducts.filter(p => p.category === category);
       renderProducts(filtered);
     };
 
@@ -520,6 +535,7 @@
       document.getElementById("name").value          = p.name;
       document.getElementById("brand").value         = p.brand;
       document.getElementById("category").value      = p.category;
+      if (!getCategory(p.category)) showNotification("This product is in an old category. Please pick its new category.", "error", "alert-circle");
       document.getElementById("originalPrice").value = p.originalPrice || "";
       document.getElementById("price").value         = p.price;
       document.getElementById("discount").value      = p.discount      || "";

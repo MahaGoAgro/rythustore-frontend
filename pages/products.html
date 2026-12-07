@@ -9,17 +9,19 @@
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
   <style>
     .filters-bar {
-      padding: 10px 14px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      padding: 8px 14px 10px;
       background: white;
       border-bottom: 1px solid var(--border);
       position: sticky;
-      top: 0;
+      top: 60px;               /* corrected from the real header height in JS */
       z-index: 50;
     }
+    .chip-row {
+      display: flex; gap: 8px; overflow-x: auto; flex-wrap: nowrap;
+      padding-bottom: 8px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .chip-row::-webkit-scrollbar { display: none; }
+    .filter-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .filter-chip {
       padding: 6px 12px;
       border-radius: 20px;
@@ -30,6 +32,7 @@
       cursor: pointer;
       color: var(--muted);
       white-space: nowrap;
+      flex-shrink: 0;
       transition: all 0.15s;
     }
     .filter-chip.active {
@@ -113,14 +116,6 @@
   <div id="header-root"></div>
   <div id="drawer-root"></div>
 
-  <!-- Nav Tabs -->
-  <nav class="nav-tabs">
-    <a href="../index.html"                        class="nav-tab">Home</a>
-    <a href="products.html?category=SEEDS"        class="nav-tab">Seeds</a>
-    <a href="products.html?category=PESTICIDES"   class="nav-tab">Pesticides</a>
-    <a href="products.html?category=INSECTICIDES" class="nav-tab">Insecticides</a>
-    <a href="products.html?category=ORGANIC"      class="nav-tab">Organic</a>
-  </nav>
 
   <!-- Page header -->
   <div class="page-header">
@@ -133,30 +128,30 @@
   </div>
 
   <!-- Filters bar -->
-  <div class="filters-bar">
-    <!-- Category chips -->
-    <button class="filter-chip active" id="cat-all" onclick="setCategory('', this)">All</button>
-    <button class="filter-chip" id="cat-seeds"        onclick="setCategory('SEEDS', this)"></button>
-    <button class="filter-chip" id="cat-pesticides"   onclick="setCategory('PESTICIDES', this)"></button>
-    <button class="filter-chip" id="cat-insecticides" onclick="setCategory('INSECTICIDES', this)"></button>
-    <button class="filter-chip" id="cat-organic"      onclick="setCategory('ORGANIC', this)"></button>
-
-    <!-- Price range -->
-    <div class="price-filter">
-      ₹<input type="number" class="price-input" id="min-price" placeholder="Min" />
-      –
-      <input type="number" class="price-input" id="max-price" placeholder="Max" />
-      <button class="btn-apply-price" onclick="applyPriceFilter()">Go</button>
+  <div class="filters-bar" id="filters-bar">
+    <!-- Category chips: built from js/categories.js -->
+    <div class="chip-row" id="chip-row">
+      <button class="filter-chip active" id="cat-all" onclick="setCategory('', this)" data-i18n="products.all">All</button>
     </div>
 
-    <!-- Sort -->
-    <select class="sort-select" id="sort-select" onchange="loadProducts()">
-      <option value="rating">Top Rated</option>
-      <option value="newest">Newest</option>
-      <option value="price_asc">Price: Low to High</option>
-      <option value="price_desc">Price: High to Low</option>
-      <option value="discount">Biggest Discount</option>
-    </select>
+    <div class="filter-controls">
+      <!-- Price range -->
+      <div class="price-filter">
+        ₹<input type="number" class="price-input" id="min-price" placeholder="Min" />
+        –
+        <input type="number" class="price-input" id="max-price" placeholder="Max" />
+        <button class="btn-apply-price" onclick="applyPriceFilter()">Go</button>
+      </div>
+
+      <!-- Sort -->
+      <select class="sort-select" id="sort-select" onchange="loadProducts()">
+        <option value="rating">Top Rated</option>
+        <option value="newest">Newest</option>
+        <option value="price_asc">Price: Low to High</option>
+        <option value="price_desc">Price: High to Low</option>
+        <option value="discount">Biggest Discount</option>
+      </select>
+    </div>
   </div>
 
   <!-- Results bar -->
@@ -173,6 +168,7 @@
   </div>
   
   <script src="../js/i18n.js"></script>
+  <script src="../js/categories.js"></script>
   <script src="../js/icons.js"></script>
   <script src="../js/api.js"></script>
   <script src="../js/auth.js"></script>
@@ -193,36 +189,56 @@
       if (typeof applyLanguage === "function") applyLanguage();
       updateCartCount();
 
-      // Set category icons
-      document.getElementById("cat-seeds").innerHTML        = `${icon("sprout", 12)} Seeds`;
-      document.getElementById("cat-pesticides").innerHTML   = `${icon("shield", 12)} Pesticides`;
-      document.getElementById("cat-insecticides").innerHTML = `${icon("bug", 12)} Insecticides`;
-      document.getElementById("cat-organic").innerHTML      = `${icon("leaf", 12)} Organic`;
-      document.getElementById("clear-icon").innerHTML       = icon("x", 12);
+      renderChips();
+      document.getElementById("clear-icon").innerHTML = icon("x", 12);
       refreshIcons();
 
-      // Read category from URL
-      const urlCategory = new URLSearchParams(window.location.search).get("category");
+      // The header height varies by screen: measure it so the filter bar sticks right below it
+      const hdr = document.querySelector(".header");
+      if (hdr) document.getElementById("filters-bar").style.top = hdr.offsetHeight + "px";
+
+      // Category from the URL (old keys such as PESTICIDES are mapped to the new ones)
+      const urlCategory = normalizeCategory(new URLSearchParams(window.location.search).get("category"));
       if (urlCategory) {
         activeCategory = urlCategory;
-        const btn = document.getElementById(`cat-${urlCategory.toLowerCase()}`);
-        if (btn) {
+        const chip = document.querySelector(`.filter-chip[data-key="${urlCategory}"]`);
+        if (chip) {
           document.querySelectorAll(".filter-chip").forEach(c => c.classList.remove("active"));
-          btn.classList.add("active");
+          chip.classList.add("active");
+          chip.scrollIntoView({ inline: "center", block: "nearest" });
         }
-        document.getElementById("page-title").textContent = {
-          SEEDS: "Seeds", PESTICIDES: "Pesticides",
-          INSECTICIDES: "Insecticides", ORGANIC: "Organic Products"
-        }[urlCategory] || "Products";
       }
+      updateTitle();
 
       await loadProducts();
+    };
+
+    // One chip per category (names come from categories.js and follow the language toggle)
+    const renderChips = () => {
+      document.getElementById("chip-row").insertAdjacentHTML("beforeend", CATEGORIES.map(c => `
+        <button class="filter-chip" data-key="${c.key}" onclick="setCategory('${c.key}', this)">
+          ${icon(c.icon, 12)} <span data-cat="${c.key}">${categoryName(c.key)}</span>
+        </button>`).join(""));
+    };
+
+    const updateTitle = () => {
+      const el = document.getElementById("page-title");
+      if (getCategory(activeCategory)) {
+        el.removeAttribute("data-i18n");
+        el.setAttribute("data-cat", activeCategory);
+        el.textContent = categoryName(activeCategory);
+      } else {
+        el.removeAttribute("data-cat");
+        el.setAttribute("data-i18n", "products.title");
+        el.textContent = typeof t === "function" ? t("products.title") : "All Products";
+      }
     };
 
     const setCategory = (category, btn) => {
       activeCategory = category;
       document.querySelectorAll(".filter-chip").forEach(c => c.classList.remove("active"));
       btn.classList.add("active");
+      updateTitle();
       loadProducts();
     };
 
@@ -251,6 +267,7 @@
       document.getElementById("sort-select").value   = "rating";
       document.querySelectorAll(".filter-chip").forEach(c => c.classList.remove("active"));
       document.getElementById("cat-all").classList.add("active");
+      updateTitle();
       loadProducts();
     };
 

@@ -226,7 +226,7 @@
           <div class="order-items-list">
             ${o.items.map(item => `
               <div class="order-item-row">
-                <span>${item.product?.name || "Product"} × ${item.quantity}</span>
+                <span>${item.product?.name || "Product"}${item.variantSize ? ` (${escapeHTML(item.variantSize)})` : ""} × ${item.quantity}</span>
                 <span>₹${(item.price * item.quantity).toFixed(2)}</span>
               </div>
             `).join("")}
@@ -235,7 +235,7 @@
           <div class="order-footer">
             <div>
               <div class="order-total">₹${o.totalAmount.toFixed(2)}</div>
-              <div class="order-address">${icon("map-pin", 11)} ${o.address}</div>
+              <div class="order-address">${icon("map-pin", 11)} ${escapeHTML(o.address)}</div>
             </div>
 
             <!-- Status update controls -->

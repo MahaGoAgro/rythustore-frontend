@@ -137,3 +137,17 @@ input, select, textarea { font-size: 16px; }       /* stops iOS zoom on focus */
 .flash-card { flex: 0 0 150px; scroll-snap-align: start; }
 @media (min-width: 1024px) { .flash-sale-wrap { max-width: 1240px; margin-left: auto; margin-right: auto; } }
 body { overflow-x: hidden; }
+
+/* ── Price emphasis (the old `.product-price span` rule made the price 10px grey) ── */
+.product-card .product-price { display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
+.product-card .product-price [id^="price-"] { font-size: 20px; font-weight: 800; color: var(--green900); letter-spacing: -.3px; line-height: 1.1; }
+.product-card .product-price [id^="unit-"]  { font-size: 11px; font-weight: 500; color: var(--muted); }
+.product-card [id^="orig-"] { font-size: 12px !important; color: #9A9A94 !important; }
+.product-card .save-line { font-size: 11px; font-weight: 700; color: #15803D; min-height: 14px; margin: -2px 0 2px; }
+.product-card [id^="disc-"] { background: var(--accent) !important; color: #fff !important; font-size: 11px !important; border-radius: 6px !important; padding: 2px 7px !important; }
+@media (max-width: 480px) { .product-card .product-price [id^="price-"] { font-size: 18px; } }
+.variant-btns { gap: 6px; }
+.variant-btn { padding: 5px 11px; font-size: 12px; }
+.variant-btn.active { background: var(--green700); color: #fff; border-color: var(--green700); }
+.product-card [id^="disc-"] { white-space: nowrap; align-self: center; }
+.product-card .price-row { flex-wrap: wrap; row-gap: 2px; }

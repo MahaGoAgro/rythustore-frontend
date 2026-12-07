@@ -105,7 +105,7 @@ const renderProductCard = (product) => {
         <div class="product-footer">
           <div>
             <div id="orig-${product.id}" style="text-decoration:line-through;color:#94A3B8;font-size:11px;line-height:1;min-height:11px;">${showOriginal ? "₹" + original : ""}</div>
-            <div style="display:flex;align-items:center;gap:5px;margin-top:2px;">
+            <div class="price-row" style="display:flex;align-items:center;gap:5px;margin-top:2px;">
               <span class="product-price">
                 <span id="price-${product.id}">₹${price}</span>
                 <span id="unit-${product.id}" style="font-size:10px;color:#94A3B8;font-weight:400;">/${escapeHTML(unit)}</span>
@@ -113,6 +113,8 @@ const renderProductCard = (product) => {
               <span id="disc-${product.id}" style="background:#FEF9C3;color:#A16207;font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;display:${discount > 0 ? "inline-block" : "none"};">${discount > 0 ? discount + "% OFF" : ""}</span>
             </div>
           </div>
+
+          <div class="save-line" id="sav-${product.id}">${showOriginal ? "You save ₹" + (original - price) : ""}</div>
 
           <div class="product-actions">
             <div class="qty-selector">
@@ -145,6 +147,8 @@ const selectVariant = (productId, variantId, btn) => {
   document.getElementById(`price-${productId}`).textContent = `₹${v.price}`;
   document.getElementById(`unit-${productId}`).textContent  = `/${v.size}`;
   document.getElementById(`orig-${productId}`).textContent  = v.originalPrice && v.originalPrice > v.price ? `₹${v.originalPrice}` : "";
+  const sav = document.getElementById(`sav-${productId}`);
+  if (sav) sav.textContent = v.originalPrice && v.originalPrice > v.price ? `You save ₹${v.originalPrice - v.price}` : "";
   const disc = document.getElementById(`disc-${productId}`);
   disc.textContent   = v.discount > 0 ? `${v.discount}% OFF` : "";
   disc.style.display = v.discount > 0 ? "inline-block" : "none";

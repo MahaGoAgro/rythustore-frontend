@@ -150,7 +150,7 @@
   <script>
     const BANNERS = [
       { title:"Monsoon Ready Sale",     sub:"Up to 40% off on all seeds and fertilizers", cta:"Shop now", bg:"linear-gradient(135deg,#173404 0%,#27500A 55%,#3B6D11 100%)", iconName:"cloud-rain", link:"pages/products.html" },
-      { title:"New Organic Range",      sub:"100% natural inputs, certified and trusted", cta:"Explore",  bg:"linear-gradient(135deg,#04342C 0%,#0F6E56 55%,#1D9E75 100%)", iconName:"leaf", link:"pages/products.html?category=BIO_FERTILIZERS" },
+      { title:"New Organic Range",      sub:"100% natural inputs, certified and trusted", cta:"Explore",  bg:"linear-gradient(135deg,#04342C 0%,#0F6E56 55%,#1D9E75 100%)", iconName:"leaf", link:"pages/products.html?category=ORGANIC" },
       { title:"Drone Spraying Service", sub:"Book precision spraying for your fields",   cta:"Book now", bg:"linear-gradient(135deg,#26215C 0%,#534AB7 55%,#7F77DD 100%)", iconName:"send", link:"pages/products.html" },
     ];
     const NEWS = [
@@ -183,7 +183,42 @@
         dotsEl.appendChild(dot);
       });
       showBanner(0);
-      setInterval(() => { bannerIdx = (bannerIdx + 1) % BANNERS.length; showBanner(bannerIdx); }, 3500);
+      startBannerRotation();
+      loadLiveBanners();
+    };
+    // Auto-rotate slowly; stop for good once the visitor touches the banner
+    let bannerTimer = null;
+    const startBannerRotation = () => {
+      clearInterval(bannerTimer);
+      if (BANNERS.length < 2) return;
+      bannerTimer = setInterval(() => { bannerIdx = (bannerIdx + 1) % BANNERS.length; showBanner(bannerIdx); }, 6000);
+    };
+    // Replace the fixed banners with LIVE flash-sale products (admin sets the end date on a product)
+    const loadLiveBanners = async () => {
+      try {
+        const data = await apiCall("/products?flashSale=true");
+        const list = (data && data.products) || [];
+        if (!list.length) return;                       // nothing on sale: keep the default banners
+        const left = (ends) => { const d = new Date(ends) - new Date(); if (d <= 0) return ""; const days = Math.floor(d / 86400000), h = Math.floor((d % 86400000) / 3600000); return days > 0 ? ` · ends in ${days}d ${h}h` : ` · ends in ${h}h ${Math.floor((d % 3600000) / 60000)}m`; };
+        BANNERS.length = 0;
+        list.slice(0, 5).forEach(p => BANNERS.push({
+          title: p.name,
+          sub: `₹${p.price}${p.discount > 0 ? " · " + p.discount + "% off" : ""}${left(p.flashSaleEndsAt)}`,
+          cta: "Buy now",
+          bg: "linear-gradient(135deg,#7A1F0B 0%,#B8400F 55%,#E8590C 100%)",
+          iconName: "zap",
+          link: "pages/product.html?id=" + p.id,
+        }));
+        const dotsEl = document.getElementById("banner-dots");
+        dotsEl.innerHTML = "";
+        BANNERS.forEach((_, i) => {
+          const dot = document.createElement("div");
+          dot.className = "banner-dot" + (i === 0 ? " active" : "");
+          dot.onclick = () => { bannerIdx = i; showBanner(i); startBannerRotation(); };
+          dotsEl.appendChild(dot);
+        });
+        bannerIdx = 0; showBanner(0); startBannerRotation();
+      } catch (e) { /* keep default banners */ }
     };
     const renderCategories = () => {
       document.getElementById("category-grid").innerHTML = CATEGORIES.map(c => `

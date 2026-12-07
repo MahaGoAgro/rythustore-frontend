@@ -59,7 +59,25 @@
     const inp = document.querySelector(".hdr-search input"); if (inp) inp.placeholder = L.search;
   }
 
+  // Three-bar menu: one capture-phase handler so it opens on tap/click even if the page's own onclick was lost.
+  function wireMenu() {
+    document.addEventListener("click", function (e) {
+      const btn = e.target.closest && e.target.closest("#menu-btn");
+      if (!btn) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      try {
+        if (!document.getElementById("drawer") && typeof renderDrawer === "function") {
+          renderDrawer(location.pathname.includes("/pages/") ? "../" : "");
+        }
+        const d = document.getElementById("drawer");
+        if (d && d.classList.contains("open")) { if (typeof closeDrawer === "function") closeDrawer(); }
+        else if (typeof openDrawer === "function") openDrawer();
+      } catch (err) { console.error("Menu error:", err); }
+    }, true);
+  }
+
   function init() {
+    wireMenu();
     let tries = 0;
     (function wait() {                        // header is rendered by renderHeader(); wait for it
       if (document.querySelector(".header") || ++tries > 40) {

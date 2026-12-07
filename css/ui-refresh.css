@@ -130,3 +130,10 @@ input, select, textarea { font-size: 16px; }       /* stops iOS zoom on focus */
   .product-actions .btn-add-cart { flex: 1; }
   .product-actions .qty-selector { align-self: auto; }
 }
+
+/* ── Flash sale: fit the screen (was display:table → grew wider than the phone) ── */
+.flash-sale-wrap { display: block; width: auto; max-width: 100%; box-sizing: border-box; margin: 0; overflow: hidden; }
+.flash-cards-row { overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+.flash-card { flex: 0 0 150px; scroll-snap-align: start; }
+@media (min-width: 1024px) { .flash-sale-wrap { max-width: 1240px; margin-left: auto; margin-right: auto; } }
+body { overflow-x: hidden; }

@@ -238,7 +238,7 @@ const renderFlashSale = async () => {
 
 const renderSingleFlashSale = (section, p) => {
   section.innerHTML = `
-    <a href="pages/products.html?category=${p.category}" class="flash-single-card">
+    <a href="pages/product.html?id=${p.id}" class="flash-single-card">
       <div class="flash-single-img">
         ${p.imageUrl ? `<img src="${p.imageUrl}" alt="${p.name}" />` : icon("sprout", 26)}
         ${p.discount > 0 ? `<span class="flash-single-discount">${p.discount}%</span>` : ""}
@@ -268,7 +268,7 @@ const renderMultiFlashSale = (section, products) => {
       </div>
       <div class="flash-cards-row">
         ${products.map(p => `
-          <a href="pages/products.html?category=${p.category}" class="flash-card">
+          <a href="pages/product.html?id=${p.id}" class="flash-card">
             <div class="flash-card-img">
               ${p.imageUrl ? `<img src="${p.imageUrl}" alt="${p.name}" />` : icon("sprout", 22)}
               ${p.discount > 0 ? `<span class="flash-card-discount">${p.discount}%</span>` : ""}
@@ -297,10 +297,11 @@ const startFlashTimers = (section) => {
         textEl.textContent = "Ended";
         return;
       }
-      const h = String(Math.floor(diff / 3600000)).padStart(2, "0");
+      const days = Math.floor(diff / 86400000);
+      const h = String(Math.floor((diff % 86400000) / 3600000)).padStart(2, "0");
       const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, "0");
       const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, "0");
-      textEl.textContent = `${h}:${m}:${s}`;
+      textEl.textContent = days > 0 ? `${days}d ${h}h ${m}m` : `${h}:${m}:${s}`;
     };
 
     tick();

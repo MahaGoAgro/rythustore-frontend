@@ -11,13 +11,14 @@ const CATEGORIES = [
   { key: "BIO_FERTILIZERS",        en: "Bio Fertilizers",                 te: "జీవ ఎరువులు",                  icon: "recycle" },
   { key: "BIO_PESTICIDES",         en: "Bio Pesticides",                  te: "జీవ పురుగుమందులు",             icon: "leaf" },
   { key: "FERTILIZERS",            en: "Fertilizers",                     te: "ఎరువులు",                      icon: "flask-conical" },
+  { key: "ORGANIC",                en: "Organic",                         te: "సేంద్రియ ఉత్పత్తులు",            icon: "leaf" },
   { key: "AGRO_TOOLS",             en: "Agro Tools",                      te: "వ్యవసాయ పనిముట్లు",             icon: "wrench" },
   { key: "VET_MEDICINES",          en: "Veterinary Medicines",            te: "పశు వైద్య మందులు",              icon: "syringe" },
   { key: "VET_SUPPLEMENTS",        en: "Veterinary Nutrient Supplements", te: "పశు పోషక సప్లిమెంట్లు",          icon: "pill" },
 ];
 
 // Old keys that may still be in bookmarks, banners or old links.
-const LEGACY_CATEGORY = { PESTICIDES: "INSECTICIDES", ORGANIC: "BIO_FERTILIZERS" };
+const LEGACY_CATEGORY = { PESTICIDES: "INSECTICIDES" };
 
 const getCategory = (key) => CATEGORIES.find((c) => c.key === key);
 

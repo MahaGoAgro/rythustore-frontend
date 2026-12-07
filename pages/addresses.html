@@ -72,7 +72,7 @@
       </div>
       <div class="form-group">
         <label>Mobile Number (for delivery)</label>
-        <input type="tel" id="phone" inputmode="numeric" maxlength="14" placeholder="9876543210" />
+        <input type="tel" id="phone" inputmode="tel" maxlength="20" placeholder="9876543210" />
       </div>
       <button class="btn btn-primary" onclick="handleSaveAddress()" id="save-addr-btn"></button>
     </div>
@@ -112,14 +112,39 @@
       await loadAddresses();
     };
 
+    let savedAddresses = [];
+    let editingId = null;       // null = adding a new address
+
     const toggleForm = () => {
       const form = document.getElementById("addr-form");
-      form.style.display = form.style.display === "none" ? "block" : "none";
+      const opening = form.style.display === "none";
+      if (opening) { editingId = null; setFormValues({}); }
+      form.style.display = opening ? "block" : "none";
+      setSaveLabel();
+    };
+
+    const FIELDS = ["label","line1","city","state","pincode","phone"];
+    const setFormValues = (a) => FIELDS.forEach(id => document.getElementById(id).value = a[id] || "");
+    const setSaveLabel = () => {
+      document.getElementById("save-addr-btn").innerHTML = `${icon("save", 16)} ${editingId ? "Update Address" : "Save Address"}`;
+      refreshIcons();
+    };
+
+    const editAddress = (id) => {
+      const a = savedAddresses.find(x => x.id === id);
+      if (!a) return;
+      editingId = id;
+      setFormValues(a);
+      document.getElementById("error-msg").style.display = "none";
+      document.getElementById("addr-form").style.display = "block";
+      setSaveLabel();
+      document.getElementById("addr-form").scrollIntoView({ behavior: "smooth", block: "start" });
     };
 
     const loadAddresses = async () => {
       const data = await apiCall("/auth/profile");
       const list = document.getElementById("addresses-list");
+      savedAddresses = (data.success && data.user.addresses) || [];
 
       if (!data.success || !data.user.addresses || data.user.addresses.length === 0) {
         list.innerHTML = `
@@ -137,7 +162,8 @@
             ${a.phone ? `<div class="addr-text" style="color:var(--muted)">Ph: ${escapeHTML(a.phone)}</div>` : ""}
           </div>
           <div class="addr-actions">
-            <button onclick="deleteAddress('${a.id}')">${icon("trash-2", 14)}</button>
+            <button onclick="editAddress('${a.id}')" aria-label="Edit">${icon("pencil", 14)}</button>
+            <button onclick="deleteAddress('${a.id}')" aria-label="Delete">${icon("trash-2", 14)}</button>
           </div>
         </div>
       `).join("");
@@ -172,7 +198,14 @@
       btn.textContent = "Saving...";
       btn.disabled    = true;
 
-      const data = await apiCall("/addresses", "POST", { label, line1, city, state, pincode, phone });
+      let data;
+      try {
+        data = editingId
+          ? await apiCall(`/addresses/${editingId}`, "PUT", { label, line1, city, state, pincode, phone })
+          : await apiCall("/addresses", "POST", { label, line1, city, state, pincode, phone });
+      } catch (e) {
+        data = { success: false, message: "Network problem. Please check your connection and try again." };
+      }
 
       if (data.success) {
         // Came from checkout? Go straight back, with the new address selected.
@@ -182,23 +215,26 @@
           window.location.href = back + (back.includes("?") ? "&" : "?") + "addr=" + encodeURIComponent(data.address.id);
           return;
         }
+        const wasEdit = !!editingId;
+        editingId = null;
         document.getElementById("addr-form").style.display = "none";
-        ["label","line1","city","state","pincode","phone"].forEach(id => document.getElementById(id).value = "");
+        setFormValues({});
         await loadAddresses();
-        showNotification("Address saved!", "success", "check-circle");
+        showNotification(wasEdit ? "Address updated!" : "Address saved!", "success", "check-circle");
       } else {
         errorMsg.textContent   = data.message || "Could not save address";
         errorMsg.style.display = "block";
       }
 
-      btn.innerHTML = `${icon("save", 16)} Save Address`;
       btn.disabled  = false;
-      refreshIcons();
+      setSaveLabel();
     };
 
     const deleteAddress = async (id) => {
       if (!confirm("Delete this address?")) return;
-      await apiCall(`/addresses/${id}`, "DELETE");
+      let r;
+      try { r = await apiCall(`/addresses/${id}`, "DELETE"); } catch (e) { r = { success: false, message: "Network problem. Try again." }; }
+      if (!r || !r.success) return showNotification((r && r.message) || "Could not delete address", "error", "x-circle");
       await loadAddresses();
       showNotification("Address deleted!", "success", "trash-2");
     };

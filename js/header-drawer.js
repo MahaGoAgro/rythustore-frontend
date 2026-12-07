@@ -145,3 +145,17 @@ const updateDrawerUser = (logoLinkPrefix = "") => {
   refreshIcons();
   if (typeof applyLanguage === "function") applyLanguage();
 };
+
+// ── UI refresh loader (delete this block to undo the new look) ──
+(function () {
+  const me = document.currentScript;
+  if (!me || !me.src) return;
+  const base = me.src.replace(/js\/header-drawer\.js.*$/, "");
+  const v = "?v=1";
+  const css = document.createElement("link");
+  css.rel = "stylesheet"; css.href = base + "css/ui-refresh.css" + v;
+  document.head.appendChild(css);
+  const js = document.createElement("script");
+  js.src = base + "js/ui-refresh.js" + v; js.defer = true;
+  document.head.appendChild(js);
+})();

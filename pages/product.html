@@ -381,6 +381,7 @@
     let currentProduct = null;
     let selectedRating = 0;
     let qty = 1;
+    let maxQty = 99;              // stock limit for the chosen size (99 = no limit set)
     let selectedVariant = null;   // the size chosen in the dropdown (null = product has no sizes)
 
     const productId = new URLSearchParams(window.location.search).get("id");
@@ -417,6 +418,7 @@
       document.title = `${currentProduct.name} — RythuStore`;
 
       renderProduct(currentProduct, reviewsData);
+      refreshLimit();
       loadSimilarProducts(currentProduct.category);
     };
 
@@ -431,13 +433,24 @@
       return `You save ₹${(o.originalPrice - o.price).toFixed(0)} (${pct}%)`;
     };
 
-    const variantSelectHTML = (variants) => variants.length === 0 ? "" : `
+    // Sold-out sizes are hidden; the page opens on the most-bought size
+    const sellable = (variants) => (variants || []).filter(v => v.inStock !== false && v.available !== false);
+    const pickDefault = (variants) => { const s = sellable(variants); return s.find(v => v.popular) || s[0] || null; };
+    const limitFor = (p) => selectedVariant ? (selectedVariant.maxQty ?? 99) : (p.maxQty ?? 99);
+    const refreshLimit = () => {
+      maxQty = limitFor(currentProduct);
+      if (qty > maxQty) { qty = Math.max(1, maxQty); const d = document.getElementById("qty-display"); if (d) d.textContent = qty; }
+      const left = document.getElementById("detail-left");
+      if (left) left.textContent = maxQty <= 5 ? `Only ${maxQty} left` : "";
+    };
+
+    const variantSelectHTML = (variants) => sellable(variants).length === 0 ? "" : `
       <div class="variant-select-wrap">
         <label for="variant-select" class="variant-selector-label">Select size / pack</label>
         <select id="variant-select" class="variant-select" onchange="onVariantChange(this.value)">
-          ${variants.map(v => `
-            <option value="${v.id}" ${selectedVariant && v.id === selectedVariant.id ? "selected" : ""} ${v.inStock ? "" : "disabled"}>
-              ${escapeHTML(v.size)} — ₹${v.price}${v.originalPrice && v.originalPrice > v.price ? " (MRP ₹" + v.originalPrice + ")" : ""}${v.inStock ? "" : " — out of stock"}
+          ${sellable(variants).map(v => `
+            <option value="${v.id}" ${selectedVariant && v.id === selectedVariant.id ? "selected" : ""}>
+              ${escapeHTML(v.size)} — ₹${v.price}${v.originalPrice && v.originalPrice > v.price ? " (MRP ₹" + v.originalPrice + ")" : ""}
             </option>`).join("")}
         </select>
       </div>`;
@@ -453,12 +466,13 @@
       document.getElementById("detail-savings").innerHTML    = sv ? `${icon("tag", 12)} ${sv}` : "";
       const d = document.getElementById("detail-discount");
       if (d) { d.textContent = `${cur.discount}% OFF`; d.style.display = cur.discount > 0 ? "" : "none"; }
+      refreshLimit();
       refreshIcons();
     };
 
     const renderProduct = (p, reviewsData) => {
       const variants = p.variants || [];
-      selectedVariant = variants.find(v => v.inStock) || null;   // cheapest in-stock size (API sorts by price)
+      selectedVariant = pickDefault(variants);   // most-bought size, else the first available
       const cur     = currentOffer(p);
       const savings = savingsText(cur);
 
@@ -495,8 +509,9 @@
           </div>
           <div class="savings-text" id="detail-savings">${savings ? `${icon("tag", 12)} ${savings}` : ""}</div>
           ${variantSelectHTML(variants)}
+          <div id="detail-left" style="font-size:12px;font-weight:700;color:#B45309;margin-top:6px"></div>
 
-          ${(!p.inStock || (variants.length > 0 && !selectedVariant)) ? `
+          ${(!p.inStock || p.available === false || (variants.length > 0 && !selectedVariant)) ? `
             <div style="background:#FEF2F2;color:#991B1B;padding:10px 12px;border-radius:8px;font-size:13px;font-weight:600;margin-top:10px">
               ${icon("x-circle", 14)} Out of Stock
             </div>
@@ -647,7 +662,8 @@
 
     // ── Quantity controls ──────────────────────
     const changeQty = (delta) => {
-      qty = Math.max(1, Math.min(99, qty + delta));
+      if (delta > 0 && qty >= maxQty) { showNotification(`Only ${maxQty} available`, "error", "alert-circle"); return; }
+      qty = Math.max(1, Math.min(maxQty, qty + delta));
       document.getElementById("qty-display").textContent = qty;
     };
 

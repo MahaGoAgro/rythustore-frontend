@@ -35,26 +35,44 @@ const productQty = {};
 
 const getQty = (productId) => productQty[productId] || 1;
 
+// Most the customer may add for each card (stock-limited). 99 = no stock limit set.
+const productLimit = {};
+const limitOf = (productId) => productLimit[productId] || 99;
+
 const setQty = (productId, delta) => {
   const current = getQty(productId);
-  const newQty  = Math.max(1, Math.min(99, current + delta));
+  const newQty  = Math.max(1, Math.min(limitOf(productId), current + delta));
   productQty[productId] = newQty;
 
   const qtyEl = document.getElementById(`qty-${productId}`);
   if (qtyEl) qtyEl.textContent = newQty;
+  if (delta > 0 && current >= limitOf(productId) && typeof showNotification === "function") {
+    showNotification(`Only ${limitOf(productId)} available`, "error", "alert-circle");
+  }
 };
 
 // ── Size (variant) state per product ───────────
-// Which size button is selected on each card. Defaults to the cheapest in-stock size.
+// Which size button is selected on each card.
+// Sold-out sizes are hidden. The card opens on the size customers buy most; until
+// there are orders, it opens on the first (cheapest) size that is available.
 const productVariant = {};
-const defaultVariant  = (product) => (product.variants || []).find((v) => v.inStock) || null;
+const sellableVariants = (product) => (product.variants || []).filter((v) => v.inStock !== false && v.available !== false);
+const defaultVariant   = (product) => {
+  const list = sellableVariants(product);
+  return list.find((v) => v.popular) || list[0] || null;
+};
 const selectedVariantOf = (product) => productVariant[product.id] || defaultVariant(product);
 
 // ── Render Product Card ────────────────────────
 const renderProductCard = (product) => {
-  const variants = product.variants || [];
+  const variants = sellableVariants(product);                       // sold-out sizes are hidden
   const v        = variants.length ? selectedVariantOf(product) : null;
-  const soldOut  = !product.inStock || (variants.length > 0 && !v);
+  const soldOut  = !product.inStock || product.available === false || ((product.variants || []).length > 0 && !v);
+
+  // How many can be bought: the selected size's stock (or the product's, when it has no sizes)
+  const limit = soldOut ? 0 : (v ? (v.maxQty ?? 99) : (product.maxQty ?? 99));
+  productLimit[product.id] = limit || 1;
+  if (getQty(product.id) > (limit || 1)) productQty[product.id] = limit || 1;
 
   // With sizes, the card shows the selected size's price. Without, the product's own.
   const price    = v ? v.price         : product.price;
@@ -103,6 +121,7 @@ const renderProductCard = (product) => {
         ${variantHTML}
 
         <div class="product-footer">
+          <div class="left-line" id="left-${product.id}">${limit > 0 && limit <= 5 ? "Only " + limit + " left" : ""}</div>
           <div>
             <div id="orig-${product.id}" style="text-decoration:line-through;color:#94A3B8;font-size:11px;line-height:1;min-height:11px;">${showOriginal ? "₹" + original : ""}</div>
             <div class="price-row" style="display:flex;align-items:center;gap:5px;margin-top:2px;">
@@ -139,7 +158,7 @@ const selectVariant = (productId, variantId, btn) => {
   const card    = btn.closest(".product-card");
   const product = JSON.parse(card.dataset.product.replace(/&#39;/g, "'"));
   const v       = (product.variants || []).find((x) => x.id === variantId);
-  if (!v || !v.inStock) return;
+  if (!v || v.inStock === false || v.available === false) return;
 
   productVariant[productId] = v;
   card.querySelectorAll(".variant-btn").forEach((b) => b.classList.toggle("active", b === btn));
@@ -147,6 +166,14 @@ const selectVariant = (productId, variantId, btn) => {
   document.getElementById(`price-${productId}`).textContent = `₹${v.price}`;
   document.getElementById(`unit-${productId}`).textContent  = `/${v.size}`;
   document.getElementById(`orig-${productId}`).textContent  = v.originalPrice && v.originalPrice > v.price ? `₹${v.originalPrice}` : "";
+  // the new size may have fewer units: re-cap the quantity and the "Only N left" note
+  productLimit[productId] = v.maxQty ?? 99;
+  if (getQty(productId) > productLimit[productId]) {
+    productQty[productId] = productLimit[productId];
+    const q = document.getElementById(`qty-${productId}`); if (q) q.textContent = productLimit[productId];
+  }
+  const left = document.getElementById(`left-${productId}`);
+  if (left) left.textContent = productLimit[productId] <= 5 ? `Only ${productLimit[productId]} left` : "";
   const sav = document.getElementById(`sav-${productId}`);
   if (sav) sav.textContent = v.originalPrice && v.originalPrice > v.price ? `You save ₹${v.originalPrice - v.price}` : "";
   const disc = document.getElementById(`disc-${productId}`);

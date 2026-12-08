@@ -151,3 +151,10 @@ body { overflow-x: hidden; }
 .variant-btn.active { background: var(--green700); color: #fff; border-color: var(--green700); }
 .product-card [id^="disc-"] { white-space: nowrap; align-self: center; }
 .product-card .price-row { flex-wrap: wrap; row-gap: 2px; }
+
+/* ── Stock note ("Only 5 left") ───────────────────────────────── */
+.left-line { font-size: 12px; font-weight: 700; color: #B45309; line-height: 1.2; }
+.left-line:empty { display: none; }
+@media (max-width: 768px) {
+  .notification, .toast, #notification { bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)) !important; }
+}

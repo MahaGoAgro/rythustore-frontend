@@ -38,9 +38,9 @@ const addToCart = async (productId, productName, productData = null, quantity = 
   if (data.success) {
     const sizeLabel = variantSize ? ` (${variantSize})` : "";
     showNotification(
-      `${productName}${sizeLabel} × ${quantity} added to cart!`,
-      "success",
-      "check-circle"
+      data.limited ? data.message : `${productName}${sizeLabel} × ${quantity} added to cart!`,
+      data.limited ? "error" : "success",
+      data.limited ? "alert-circle" : "check-circle"
     );
     updateCartCount();
   } else {
@@ -117,7 +117,8 @@ const renderCartItem = (item) => {
       <div class="cart-item-actions">
         <button onclick="changeQty('${item.id}', ${item.quantity - 1})">−</button>
         <span>${item.quantity}</span>
-        <button onclick="changeQty('${item.id}', ${item.quantity + 1})">+</button>
+        <button onclick="changeQty('${item.id}', ${item.quantity + 1})" ${item.maxQty !== undefined && item.quantity >= item.maxQty ? "disabled style=\"opacity:.4\"" : ""}>+</button>
+        ${item.maxQty !== undefined && item.maxQty < 99 && item.quantity >= item.maxQty ? `<div style="font-size:10px;color:#B45309;margin-top:2px">Max available: ${item.maxQty}</div>` : ""}
       </div>
       <div class="cart-item-total">₹${(unit * item.quantity).toFixed(2)}</div>
       <button class="cart-item-remove" onclick="removeItem('${item.id}')">

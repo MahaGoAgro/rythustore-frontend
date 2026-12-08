@@ -85,7 +85,9 @@
 
     const changeQty = async (id, newQty) => {
       if (newQty < 1) { removeItem(id); return; }
-      await updateCartItem(id, newQty);
+      const r = await updateCartItem(id, newQty);
+      if (r && r.success === false) showNotification(r.message || "Could not update quantity", "error", "alert-circle");
+      else if (r && r.limited) showNotification(r.message, "error", "alert-circle");
       loadCart();
     };
 

@@ -220,6 +220,26 @@
           <input type="number" id="stock" placeholder="e.g. 25" min="0" step="1" />
         </div>
 
+        <div id="variants-section" style="display:block;margin:6px 0 18px;border:1px solid var(--border);border-radius:12px;padding:14px;background:var(--surface)">
+  <div style="font-size:14px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:6px" id="variants-title"></div>
+
+  <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Add each pack size with its own price. Tap a size to fill it in. Customers see these as buttons on the product.</div>
+  <div id="v-presets" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+  </div>
+  <!-- Add variant form -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+    <input type="text"   id="v-size"  placeholder="Size e.g. 250 ml" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:12px;font-family:inherit" />
+    <input type="number" id="v-price" placeholder="Price ₹" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:12px;font-family:inherit" />
+    <input type="number" id="v-original" placeholder="MRP ₹" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:12px;font-family:inherit" />
+    <input type="number" id="v-stock" placeholder="Stock (units)" min="0" step="1" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:12px;font-family:inherit" />
+    <button onclick="addVariant()" style="background:var(--green700);color:white;border:none;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;grid-column:1 / -1" id="add-variant-btn"></button>
+  </div>
+
+  <!-- Variants list -->
+  <div id="v-preview" style="font-size:12px;color:var(--green700);font-weight:600;margin-bottom:8px"></div>
+  <div id="variants-list"></div>
+</div>
+
         <!-- ── Bestseller toggle ── -->
         <div class="toggle-row">
           <span class="toggle-row-label" id="bestseller-label"></span>
@@ -241,25 +261,7 @@
           <button class="btn btn-outline" onclick="resetForm()" id="cancel-btn" style="display:none">Cancel</button>
         </div>
       </div>
-      <div id="variants-section" style="display:none;margin-top:20px;border-top:1px solid var(--border);padding-top:16px">
-  <div style="font-size:14px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:6px" id="variants-title"></div>
 
-  <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Add each pack size with its own price. Tap a size to fill it in. Customers see these as buttons on the product.</div>
-  <div id="v-presets" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
-  </div>
-  <!-- Add variant form -->
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-    <input type="text"   id="v-size"  placeholder="100ml / 500g / 1L" style="flex:1;min-width:80px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:12px;font-family:inherit" />
-    <input type="number" id="v-price" placeholder="Price ₹" style="flex:1;min-width:80px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:12px;font-family:inherit" />
-    <input type="number" id="v-original" placeholder="MRP ₹" style="flex:1;min-width:80px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:12px;font-family:inherit" />
-    <input type="number" id="v-stock" placeholder="Stock (units)" min="0" step="1" style="flex:1;min-width:90px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:12px;font-family:inherit" />
-    <button onclick="addVariant()" style="background:var(--green700);color:white;border:none;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap" id="add-variant-btn"></button>
-  </div>
-
-  <!-- Variants list -->
-  <div id="v-preview" style="font-size:12px;color:var(--green700);font-weight:600;margin-bottom:8px"></div>
-  <div id="variants-list"></div>
-</div>
 
       <div class="admin-products">
         <div class="admin-products-header">
